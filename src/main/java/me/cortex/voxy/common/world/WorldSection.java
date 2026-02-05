@@ -172,7 +172,8 @@ public final class WorldSection {
             throw new IllegalStateException();
         }
         if (ARRAY_REUSE_CACHE_COUNT.get() < ARRAY_REUSE_CACHE_SIZE) {
-            ARRAY_REUSE_CACHE.add(this.data);
+            // Bolt: Switch to LIFO to improve cache locality
+            ARRAY_REUSE_CACHE.offerFirst(this.data);
             ARRAY_REUSE_CACHE_COUNT.incrementAndGet();
         }
         this.data = null;
