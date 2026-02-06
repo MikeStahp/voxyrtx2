@@ -37,7 +37,7 @@ public class SaveLoadSystem3 {
     //TODO: Cache like long2short and the short and other data to stop allocs
     public static MemoryBuffer serialize(WorldSection section) {
         var cache = CACHE.get();
-        var data = section.data;
+        var data = section.getArrayForReading();
 
         Long2ShortOpenHashMap LUT = cache.lutMapCache; LUT.clear();
 
@@ -88,7 +88,7 @@ public class SaveLoadSystem3 {
         final long lutBasePtr = ptr + WorldSection.SECTION_VOLUME * 2;
         if (section.lvl == 0) {
             int nonEmptyBlockCount = 0;
-            final var blockData = section.data;
+            final var blockData = section.getArrayForOverwriting();
             for (int i = 0; i < WorldSection.SECTION_VOLUME; i++) {
                 final short lutId = MemoryUtil.memGetShort(ptr); ptr += 2;
                 final long blockId = MemoryUtil.memGetLong(lutBasePtr + Short.toUnsignedLong(lutId) * 8L);
@@ -97,7 +97,7 @@ public class SaveLoadSystem3 {
             }
             section.nonEmptyBlockCount = nonEmptyBlockCount;
         } else {
-            final var blockData = section.data;
+            final var blockData = section.getArrayForOverwriting();
             for (int i = 0; i < WorldSection.SECTION_VOLUME; i++) {
                 blockData[i] = MemoryUtil.memGetLong(lutBasePtr + Short.toUnsignedLong(MemoryUtil.memGetShort(ptr)) * 8L);ptr += 2;
             }

@@ -124,16 +124,17 @@ public class SaveLoadSystem {
         }
 
         int nonEmptyBlockCount = 0;
+        long[] sectionData = section.getArrayForOverwriting();
         for (int i = 0; i < WorldSection.SECTION_VOLUME; i++) {
             long state = lut[Short.toUnsignedInt(MemoryUtil.memGetShort(ptr))]; ptr += 2; if (VERIFY_MEMORY_ACCESS && data.size<=(ptr-data.address)) throw new IllegalStateException("Memory access OOB");
             nonEmptyBlockCount += Mapper.isAir(state)?0:1;
-            section.data[z2lin(i)] = state;
+            sectionData[z2lin(i)] = state;
         }
         section.nonEmptyBlockCount = nonEmptyBlockCount;
 
         if (VERIFY_HASH_ON_LOAD) {
             long pHash = 99;
-            for (long block : section.data) {
+            for (long block : sectionData) {
                 pHash *= 127817112311121L;
                 pHash ^= pHash >> 31;
                 pHash += 9918322711L;

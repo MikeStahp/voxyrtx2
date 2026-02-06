@@ -38,8 +38,11 @@ public final class WorldSection {
     //TODO: should make it dynamically adjust the size allowance based on memory pressure/WorldSection allocation rate (e.g. is it doing a world import)
     private static final int ARRAY_REUSE_CACHE_SIZE = 400;//500;//32*32*32*8*ARRAY_REUSE_CACHE_SIZE == number of bytes
     //TODO: maybe just swap this to a ConcurrentLinkedDeque
-    private static final AtomicInteger ARRAY_REUSE_CACHE_COUNT = new AtomicInteger(0);
-    private static final ConcurrentLinkedDeque<long[]> ARRAY_REUSE_CACHE = new ConcurrentLinkedDeque<>();
+    private static final AtomicInteger DIRTY_ARRAY_CACHE_COUNT = new AtomicInteger(0);
+    private static final ConcurrentLinkedDeque<long[]> DIRTY_ARRAY_CACHE = new ConcurrentLinkedDeque<>();
+
+    private static final AtomicInteger CLEAN_ARRAY_CACHE_COUNT = new AtomicInteger(0);
+    private static final ConcurrentLinkedDeque<long[]> CLEAN_ARRAY_CACHE = new ConcurrentLinkedDeque<>();
 
 
     public final int lvl;
@@ -51,7 +54,7 @@ public final class WorldSection {
 
     //Serialized states
     long metadata;
-    long[] data = null;
+    private long[] data = null;
     volatile int nonEmptyBlockCount = 0;//Note: only needed for level 0 sections
     volatile byte nonEmptyChildren;
 
@@ -70,20 +73,72 @@ public final class WorldSection {
         this.z = z;
         this.key = WorldEngine.getWorldSectionId(lvl, x, y, z);
         this.tracker = tracker;
-
-        this.data = ARRAY_REUSE_CACHE.poll();
-        if (this.data == null) {
-            this.data = new long[32 * 32 * 32];
-        } else {
-            ARRAY_REUSE_CACHE_COUNT.decrementAndGet();
-        }
     }
 
     void primeForReuse() {
         ATOMIC_STATE_HANDLE.set(this, 1);
     }
 
+    //Gets the raw data array, allocating a clean one if it is null
     public long[] _unsafeGetRawDataArray() {
+        return this.getArrayForReading();
+    }
+
+    //Allocates the data array, preferring dirty arrays from the cache
+    public long[] getArrayForOverwriting() {
+        if (this.data != null) return this.data;
+        //Try get dirty
+        this.data = DIRTY_ARRAY_CACHE.poll();
+        if (this.data != null) {
+            DIRTY_ARRAY_CACHE_COUNT.decrementAndGet();
+            return this.data;
+        }
+
+        //Try get clean
+        this.data = CLEAN_ARRAY_CACHE.poll();
+        if (this.data != null) {
+            CLEAN_ARRAY_CACHE_COUNT.decrementAndGet();
+            return this.data;
+        }
+
+        //Allocate new
+        this.data = new long[32*32*32];
+        return this.data;
+    }
+
+    //Allocates the data array, preferring clean arrays from the cache, if the array is dirty, it is zeroed
+    public long[] getArrayWithZeros() {
+        if (this.data != null) {
+            Arrays.fill(this.data, 0);
+            return this.data;
+        }
+
+        //Try get clean
+        this.data = CLEAN_ARRAY_CACHE.poll();
+        if (this.data != null) {
+            CLEAN_ARRAY_CACHE_COUNT.decrementAndGet();
+            return this.data;
+        }
+
+        //Try get dirty
+        this.data = DIRTY_ARRAY_CACHE.poll();
+        if (this.data != null) {
+            DIRTY_ARRAY_CACHE_COUNT.decrementAndGet();
+            Arrays.fill(this.data, 0);
+            return this.data;
+        }
+
+        //Allocate new
+        this.data = new long[32*32*32];
+        return this.data;
+    }
+
+    public long[] getArrayForReading() {
+        if (this.data != null) return this.data;
+        return this.getArrayWithZeros();
+    }
+
+    public long[] getArrayOrNull() {
         return this.data;
     }
 
@@ -168,12 +223,33 @@ public final class WorldSection {
     }
 
     void _releaseArray() {
-        if (VERIFY_WORLD_SECTION_EXECUTION && this.data == null) {
-            throw new IllegalStateException();
+        //If data is null, we don't need to do anything
+        if (this.data == null) {
+            return;
         }
-        if (ARRAY_REUSE_CACHE_COUNT.get() < ARRAY_REUSE_CACHE_SIZE) {
-            ARRAY_REUSE_CACHE.add(this.data);
-            ARRAY_REUSE_CACHE_COUNT.incrementAndGet();
+
+        //Check if the section is empty
+        boolean isEmpty = false;
+        if (this.lvl == 0) {
+            isEmpty = this.nonEmptyBlockCount == 0;
+        } else {
+            //TODO: verify this is correct for higher levels
+            // we probably cant rely on nonEmptyChildren for data array emptiness as it tracks child existence, not data array content
+            // however, if there are no children, the data array should be empty??
+            // for safety we will assume dirty for lvl > 0
+            //isEmpty = this.nonEmptyChildren == 0;
+        }
+
+        if (isEmpty) {
+            if (CLEAN_ARRAY_CACHE_COUNT.get() < ARRAY_REUSE_CACHE_SIZE) {
+                CLEAN_ARRAY_CACHE.add(this.data);
+                CLEAN_ARRAY_CACHE_COUNT.incrementAndGet();
+            }
+        } else {
+            if (DIRTY_ARRAY_CACHE_COUNT.get() < ARRAY_REUSE_CACHE_SIZE) {
+                DIRTY_ARRAY_CACHE.add(this.data);
+                DIRTY_ARRAY_CACHE_COUNT.incrementAndGet();
+            }
         }
         this.data = null;
     }
@@ -199,6 +275,7 @@ public final class WorldSection {
 
     public long set(int x, int y, int z, long id) {
         int idx = getIndex(x,y,z);
+        if (this.data == null) this.getArrayForReading();//Ensure data is allocated (cleanly if needed)
         long old = this.data[idx];
         this.data[idx] = id;
         return old;
@@ -207,6 +284,7 @@ public final class WorldSection {
     //Generates a copy of the data array, this is to help with atomic operations like rendering
     public long[] copyData() {
         this.assertNotFree();
+        if (this.data == null) return new long[32*32*32];//Return empty array
         return Arrays.copyOf(this.data, this.data.length);
     }
 
@@ -216,6 +294,13 @@ public final class WorldSection {
 
     public void copyDataTo(long[] cache, int dstOffset) {
         this.assertNotFree();
+        if (this.data == null) {
+            //If data is null, fill cache with 0
+            //TODO: check bounds
+            Arrays.fill(cache, dstOffset, dstOffset + 32*32*32, 0);
+            return;
+        }
+
         if ((cache.length-dstOffset) < this.data.length) throw new IllegalArgumentException();
         System.arraycopy(this.data, 0, cache, dstOffset, this.data.length);
     }
