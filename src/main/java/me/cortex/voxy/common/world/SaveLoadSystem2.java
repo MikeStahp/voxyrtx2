@@ -359,7 +359,7 @@ public class SaveLoadSystem2 {
 
             hash ^= state*1892671+19827911;
             hash *= 198729111; hash ^= hash >>> 32;
-            section.data[lin2z(i)] = state;
+            section.getArrayForOverwriting()[lin2z(i)] = state;
         }
         if (chash != hash) {
             Logger.error("Hash does not match what is expected, got: " + hash + " expected: " + chash);
@@ -433,8 +433,9 @@ public class SaveLoadSystem2 {
     public static void main(String[] args) {
         var test = WorldSection._createRawUntrackedUnsafeSection(0,1,2,3);
         test._unsafeSetNonEmptyChildren((byte) 0b10110011);
+        long[] testData = test.getArrayForOverwriting();
         for (int i = 0; i < 32*32*32; i++) {
-            test.data[i] = Mapper.composeMappingId((byte) (i%256), 12+(i%1666), i%300);
+            testData[i] = Mapper.composeMappingId((byte) (i%256), 12+(i%1666), i%300);
         }
 
         var res = serialize(test);
@@ -442,8 +443,9 @@ public class SaveLoadSystem2 {
         var test2 = WorldSection._createRawUntrackedUnsafeSection(test.lvl, test.x, test.y, test.z);
         System.out.println(deserialize(test2, res));
         int a = 0;
+        long[] testData2 = test2.getArrayForReading();
         for (int i = 0; i < 32*32*32; i++) {
-            if (test.data[i] != test2.data[i]) {
+            if (testData[i] != testData2[i]) {
                 throw new IllegalStateException();
             }
         }
