@@ -257,6 +257,8 @@ dependencies {
     }
     //implementation 'org.rocksdb:rocksdbjni:8.10.0'
     //implementation 'redis.clients:jedis:5.1.0'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.8.1'
 }
 
 if (!isInGHA) {
@@ -271,4 +273,20 @@ if (!isInGHA) {
             exclude group: 'net.fabricmc', module: 'fabric-loader'
         }
     }
+}
+
+sourceSets {
+    test {
+        java {
+            srcDirs = ['src/test/java']
+        }
+        resources {
+            srcDirs = ['src/test/resources']
+        }
+    }
+}
+
+task runBenchmark(type: JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'me.cortex.voxy.common.world.BenchmarkTest'
 }
