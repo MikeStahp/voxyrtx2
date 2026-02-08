@@ -150,12 +150,17 @@ public class ActiveSectionTracker {
                     //throw new IllegalStateException("Unable to load section: ");
                     Logger.error("Unable to load section " + section.key + " setting to air");
                     status = 1;
+                } else if (status != 1) {
+                    section.setArrayDirty();
                 }
 
                 //TODO: REWRITE THE section tracker _again_ to not be so shit and jank, and so that Arrays.fill is not 10% of the execution time
                 if (status == 1) {
                     //We need to set the data to air as it is undefined state
-                    Arrays.fill(section.data, 0);
+                    if (!section.isArrayClean) {
+                        Arrays.fill(section.data, 0);
+                        section.setArrayClean();
+                    }
                 }
                 section.acquire(1);
             }
