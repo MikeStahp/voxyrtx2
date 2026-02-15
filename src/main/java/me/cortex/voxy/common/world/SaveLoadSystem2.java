@@ -230,6 +230,7 @@ public class SaveLoadSystem2 {
             Logger.error("Section pos not the same as requested, got " + pos + " expected " + section.key);
             return false;
         }
+        section.markArrayDirty();
         long chash = MemoryUtil.memGetLong(ptr); ptr += 8;
         int meta = MemoryUtil.memGetInt(ptr); ptr += 4;
 

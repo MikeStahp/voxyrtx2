@@ -94,6 +94,7 @@ public class SaveLoadSystem {
         long ptr = data.address;
         long key = MemoryUtil.memGetLong(ptr); ptr += 8; if (VERIFY_MEMORY_ACCESS && data.size<=(ptr-data.address)) throw new IllegalStateException("Memory access OOB");
 
+        section.markArrayDirty();
         long metadata = MemoryUtil.memGetLong(ptr); ptr += 8; if (VERIFY_MEMORY_ACCESS && data.size<=(ptr-data.address)) throw new IllegalStateException("Memory access OOB");
         section.nonEmptyChildren = (byte) (metadata&0xFF);
 

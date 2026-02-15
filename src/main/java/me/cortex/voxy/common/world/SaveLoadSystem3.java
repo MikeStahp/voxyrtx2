@@ -83,6 +83,7 @@ public class SaveLoadSystem3 {
             return false;
         }
 
+        section.markArrayDirty();
         final long metadata = MemoryUtil.memGetLong(ptr); ptr += 8;
         section.nonEmptyChildren = (byte) ((metadata>>>16)&0xFF);
         final long lutBasePtr = ptr + WorldSection.SECTION_VOLUME * 2;
