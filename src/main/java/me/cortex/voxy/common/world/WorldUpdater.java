@@ -48,6 +48,7 @@ public class WorldUpdater {
             //TODO: remove the nonAirCountDelta stuff if level != 0
 
             {//Do a bunch of funny math
+                worldSection.markArrayDirty();
                 var secD = worldSection.data;
                 int baseSec = bx | (bz << 5) | (by << 10);
                 if (lvl == 0) {

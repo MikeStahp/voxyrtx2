@@ -40,6 +40,7 @@ public final class WorldSection {
     //TODO: maybe just swap this to a ConcurrentLinkedDeque
     private static final AtomicInteger ARRAY_REUSE_CACHE_COUNT = new AtomicInteger(0);
     private static final ConcurrentLinkedDeque<long[]> ARRAY_REUSE_CACHE = new ConcurrentLinkedDeque<>();
+    private static final ConcurrentLinkedDeque<long[]> CLEAN_ARRAY_CACHE = new ConcurrentLinkedDeque<>();
 
 
     public final int lvl;
@@ -54,6 +55,7 @@ public final class WorldSection {
     long[] data = null;
     volatile int nonEmptyBlockCount = 0;//Note: only needed for level 0 sections
     volatile byte nonEmptyChildren;
+    volatile boolean isArrayClean;
 
     final ActiveSectionTracker tracker;
     volatile boolean inSaveQueue;
@@ -71,11 +73,19 @@ public final class WorldSection {
         this.key = WorldEngine.getWorldSectionId(lvl, x, y, z);
         this.tracker = tracker;
 
-        this.data = ARRAY_REUSE_CACHE.poll();
-        if (this.data == null) {
-            this.data = new long[32 * 32 * 32];
-        } else {
+        this.data = CLEAN_ARRAY_CACHE.poll();
+        if (this.data != null) {
+            this.isArrayClean = true;
             ARRAY_REUSE_CACHE_COUNT.decrementAndGet();
+        } else {
+            this.data = ARRAY_REUSE_CACHE.poll();
+            if (this.data != null) {
+                this.isArrayClean = false;
+                ARRAY_REUSE_CACHE_COUNT.decrementAndGet();
+            } else {
+                this.data = new long[32 * 32 * 32];
+                this.isArrayClean = true;
+            }
         }
     }
 
@@ -172,7 +182,11 @@ public final class WorldSection {
             throw new IllegalStateException();
         }
         if (ARRAY_REUSE_CACHE_COUNT.get() < ARRAY_REUSE_CACHE_SIZE) {
-            ARRAY_REUSE_CACHE.add(this.data);
+            if (this.isArrayClean) {
+                CLEAN_ARRAY_CACHE.add(this.data);
+            } else {
+                ARRAY_REUSE_CACHE.add(this.data);
+            }
             ARRAY_REUSE_CACHE_COUNT.incrementAndGet();
         }
         this.data = null;
@@ -284,6 +298,10 @@ public final class WorldSection {
 
     public void markDirty() {
         IS_DIRTY_HANDLE.getAndSet(this, true);
+    }
+
+    void markArrayDirty() {
+        this.isArrayClean = false;
     }
 
     public boolean setNotDirty() {
