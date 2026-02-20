@@ -123,6 +123,7 @@ public class SaveLoadSystem {
             return false;
         }
 
+        section.markArrayDirty();
         int nonEmptyBlockCount = 0;
         for (int i = 0; i < WorldSection.SECTION_VOLUME; i++) {
             long state = lut[Short.toUnsignedInt(MemoryUtil.memGetShort(ptr))]; ptr += 2; if (VERIFY_MEMORY_ACCESS && data.size<=(ptr-data.address)) throw new IllegalStateException("Memory access OOB");
