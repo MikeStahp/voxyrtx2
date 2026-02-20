@@ -334,6 +334,7 @@ public class SaveLoadSystem2 {
         }
 
         //Reconstruct everything
+        section.markArrayDirty();
         long hash = 12345;
         for (int i = 0; i < 32*32*32; i++) {
             byte light = 0;
