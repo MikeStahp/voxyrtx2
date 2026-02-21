@@ -13,7 +13,13 @@ public class VoxyCommon implements ModInitializer {
     public static final boolean IS_IN_MINECRAFT;
 
     static {
-        ModContainer mod = (ModContainer) FabricLoader.getInstance().getModContainer("voxy").orElse(null);
+        ModContainer mod = null;
+        try {
+            mod = (ModContainer) FabricLoader.getInstance().getModContainer("voxy").orElse(null);
+        } catch (Throwable t) {
+            //System.err.println("Failed to load fabric loader, assuming test environment");
+        }
+
         if (mod == null) {
             IS_IN_MINECRAFT = false;
             Logger.error("Running voxy without minecraft");
