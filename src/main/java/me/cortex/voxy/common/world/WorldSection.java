@@ -40,6 +40,8 @@ public final class WorldSection {
     //TODO: maybe just swap this to a ConcurrentLinkedDeque
     private static final AtomicInteger ARRAY_REUSE_CACHE_COUNT = new AtomicInteger(0);
     private static final ConcurrentLinkedDeque<long[]> ARRAY_REUSE_CACHE = new ConcurrentLinkedDeque<>();
+    private static final AtomicInteger CLEAN_ARRAY_CACHE_COUNT = new AtomicInteger(0);
+    private static final ConcurrentLinkedDeque<long[]> CLEAN_ARRAY_CACHE = new ConcurrentLinkedDeque<>();
 
 
     public final int lvl;
@@ -58,6 +60,7 @@ public final class WorldSection {
     final ActiveSectionTracker tracker;
     volatile boolean inSaveQueue;
     volatile boolean isDirty;
+    volatile boolean isArrayClean;
 
     //When the first bit is set it means its loaded
     @SuppressWarnings("all")
@@ -71,11 +74,19 @@ public final class WorldSection {
         this.key = WorldEngine.getWorldSectionId(lvl, x, y, z);
         this.tracker = tracker;
 
-        this.data = ARRAY_REUSE_CACHE.poll();
-        if (this.data == null) {
-            this.data = new long[32 * 32 * 32];
+        this.data = CLEAN_ARRAY_CACHE.poll();
+        if (this.data != null) {
+            this.isArrayClean = true;
+            CLEAN_ARRAY_CACHE_COUNT.decrementAndGet();
         } else {
-            ARRAY_REUSE_CACHE_COUNT.decrementAndGet();
+            this.data = ARRAY_REUSE_CACHE.poll();
+            if (this.data == null) {
+                this.data = new long[32 * 32 * 32];
+                this.isArrayClean = true;
+            } else {
+                this.isArrayClean = false;
+                ARRAY_REUSE_CACHE_COUNT.decrementAndGet();
+            }
         }
     }
 
@@ -171,11 +182,30 @@ public final class WorldSection {
         if (VERIFY_WORLD_SECTION_EXECUTION && this.data == null) {
             throw new IllegalStateException();
         }
-        if (ARRAY_REUSE_CACHE_COUNT.get() < ARRAY_REUSE_CACHE_SIZE) {
-            ARRAY_REUSE_CACHE.add(this.data);
-            ARRAY_REUSE_CACHE_COUNT.incrementAndGet();
+        if (this.isArrayClean) {
+            if (CLEAN_ARRAY_CACHE_COUNT.get() < ARRAY_REUSE_CACHE_SIZE) {
+                CLEAN_ARRAY_CACHE.add(this.data);
+                CLEAN_ARRAY_CACHE_COUNT.incrementAndGet();
+            }
+        } else {
+            if (ARRAY_REUSE_CACHE_COUNT.get() < ARRAY_REUSE_CACHE_SIZE) {
+                ARRAY_REUSE_CACHE.add(this.data);
+                ARRAY_REUSE_CACHE_COUNT.incrementAndGet();
+            }
         }
         this.data = null;
+    }
+
+    public boolean isClean() {
+        return this.isArrayClean;
+    }
+
+    public void markArrayClean() {
+        this.isArrayClean = true;
+    }
+
+    public void markArrayDirty() {
+        this.isArrayClean = false;
     }
 
 
@@ -201,6 +231,9 @@ public final class WorldSection {
         int idx = getIndex(x,y,z);
         long old = this.data[idx];
         this.data[idx] = id;
+        if (id != 0) {
+            this.isArrayClean = false;
+        }
         return old;
     }
 
