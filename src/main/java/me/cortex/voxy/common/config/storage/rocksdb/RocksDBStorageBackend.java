@@ -171,8 +171,10 @@ public class RocksDBStorageBackend extends StorageBackend {
 
     @Override
     public void deleteSectionData(long key) {
-        try {
-            this.db.delete(this.worldSections, longToBytes(swizzlePos(key)));
+        try (var stack = MemoryStack.stackPush()) {
+            var buffer = stack.malloc(8);
+            MemoryUtil.memPutLong(MemoryUtil.memAddress(buffer), Long.reverseBytes(swizzlePos(key)));
+            this.db.delete(this.worldSections, buffer);
         } catch (RocksDBException e) {
             throw new RuntimeException(e);
         }
@@ -180,25 +182,29 @@ public class RocksDBStorageBackend extends StorageBackend {
 
     @Override
     public void putIdMapping(int id, ByteBuffer data) {
-        try {
-            var buffer = new byte[data.remaining()];
-            data.get(buffer);
-            data.rewind();
-            this.db.put(this.idMappings, intToBytes(id), buffer);
-        } catch (
-                RocksDBException e) {
+        try (var stack = MemoryStack.stackPush()) {
+            var keyBuff = stack.malloc(4);
+            MemoryUtil.memPutInt(MemoryUtil.memAddress(keyBuff), Integer.reverseBytes(id));
+            this.db.put(this.idMappings, keyBuff, data);
+        } catch (RocksDBException e) {
             throw new RuntimeException(e);
         }
     }
 
     @Override
     public Int2ObjectOpenHashMap<byte[]> getIdMappingsData() {
-        var iterator = this.db.newIterator(this.idMappings);
-        var out = new Int2ObjectOpenHashMap<byte[]>();
-        for (iterator.seekToFirst(); iterator.isValid(); iterator.next()) {
-            out.put(bytesToInt(iterator.key()), iterator.value());
+        try (var iterator = this.db.newIterator(this.idMappings);
+             var stack = MemoryStack.stackPush()) {
+            var out = new Int2ObjectOpenHashMap<byte[]>();
+            var keyBuff = stack.malloc(4);
+            long keyBuffPtr = MemoryUtil.memAddress(keyBuff);
+            for (iterator.seekToFirst(); iterator.isValid(); iterator.next()) {
+                iterator.key(keyBuff);
+                int id = Integer.reverseBytes(MemoryUtil.memGetInt(keyBuffPtr));
+                out.put(id, iterator.value());
+            }
+            return out;
         }
-        return out;
     }
 
     @Override
@@ -216,30 +222,6 @@ public class RocksDBStorageBackend extends StorageBackend {
         this.closeList.forEach(AbstractImmutableNativeReference::close);
     }
 
-    private static byte[] intToBytes(int i) {
-        return new byte[] {(byte)(i>>24), (byte)(i>>16), (byte)(i>>8), (byte) i};
-    }
-    private static int bytesToInt(byte[] i) {
-        return (Byte.toUnsignedInt(i[0])<<24)|(Byte.toUnsignedInt(i[1])<<16)|(Byte.toUnsignedInt(i[2])<<8)|(Byte.toUnsignedInt(i[3]));
-    }
-
-    private static byte[] longToBytes(long l) {
-        byte[] result = new byte[Long.BYTES];
-        for (int i = Long.BYTES - 1; i >= 0; i--) {
-            result[i] = (byte)(l & 0xFF);
-            l >>= Byte.SIZE;
-        }
-        return result;
-    }
-
-    private static long bytesToLong(final byte[] b) {
-        long result = 0;
-        for (int i = 0; i < Long.BYTES; i++) {
-            result <<= Byte.SIZE;
-            result |= (b[i] & 0xFF);
-        }
-        return result;
-    }
 
     public static class Config extends StorageConfig {
         @Override
