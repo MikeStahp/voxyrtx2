@@ -85,6 +85,7 @@ public class SaveLoadSystem3 {
 
         final long metadata = MemoryUtil.memGetLong(ptr); ptr += 8;
         section.nonEmptyChildren = (byte) ((metadata>>>16)&0xFF);
+        section.markArrayDirty();
         final long lutBasePtr = ptr + WorldSection.SECTION_VOLUME * 2;
         if (section.lvl == 0) {
             int nonEmptyBlockCount = 0;
