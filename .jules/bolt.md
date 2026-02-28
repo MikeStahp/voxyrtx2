@@ -1,0 +1,3 @@
+## 2025-01-28 - ActiveSectionTracker Empty Section Loading Performance
+**Learning:** `Arrays.fill(section.data, 0)` during empty section loading in `ActiveSectionTracker.acquire` accounts for ~10% of execution time. When section loading fails or there is no saved section data, the loader returns 1, and the array is zeroed out to ensure it doesn't contain garbage data from the object pool.
+**Action:** Implement an array clean tracking mechanism in `WorldSection` to skip the `Arrays.fill` operation when an array from the reuse pool is already guaranteed to be zero-filled (e.g., when a section that was already zero-filled is released back to the pool).

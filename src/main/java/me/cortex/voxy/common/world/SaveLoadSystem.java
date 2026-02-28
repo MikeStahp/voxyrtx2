@@ -129,6 +129,7 @@ public class SaveLoadSystem {
             nonEmptyBlockCount += Mapper.isAir(state)?0:1;
             section.data[z2lin(i)] = state;
         }
+        section.markArrayDirty();
         section.nonEmptyBlockCount = nonEmptyBlockCount;
 
         if (VERIFY_HASH_ON_LOAD) {
