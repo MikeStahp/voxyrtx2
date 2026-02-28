@@ -39,8 +39,11 @@ public final class WorldSection {
     private static final int ARRAY_REUSE_CACHE_SIZE = 400;//500;//32*32*32*8*ARRAY_REUSE_CACHE_SIZE == number of bytes
     //TODO: maybe just swap this to a ConcurrentLinkedDeque
     private static final AtomicInteger ARRAY_REUSE_CACHE_COUNT = new AtomicInteger(0);
-    private static final ConcurrentLinkedDeque<long[]> ARRAY_REUSE_CACHE = new ConcurrentLinkedDeque<>();
+    private static final ConcurrentLinkedDeque<long[]> CLEAN_ARRAY_CACHE = new ConcurrentLinkedDeque<>();
+    private static final ConcurrentLinkedDeque<long[]> DIRTY_ARRAY_CACHE = new ConcurrentLinkedDeque<>();
 
+    // Used to track if the array is purely 0s. This skips expensive Arrays.fill during SectionTracker load
+    volatile boolean isArrayClean;
 
     public final int lvl;
     public final int x;
@@ -71,12 +74,28 @@ public final class WorldSection {
         this.key = WorldEngine.getWorldSectionId(lvl, x, y, z);
         this.tracker = tracker;
 
-        this.data = ARRAY_REUSE_CACHE.poll();
-        if (this.data == null) {
-            this.data = new long[32 * 32 * 32];
-        } else {
+        this.data = CLEAN_ARRAY_CACHE.poll();
+        if (this.data != null) {
+            this.isArrayClean = true;
             ARRAY_REUSE_CACHE_COUNT.decrementAndGet();
+        } else {
+            this.data = DIRTY_ARRAY_CACHE.poll();
+            if (this.data != null) {
+                this.isArrayClean = false;
+                ARRAY_REUSE_CACHE_COUNT.decrementAndGet();
+            } else {
+                this.data = new long[32 * 32 * 32];
+                this.isArrayClean = true; // Newly allocated arrays are zeroed
+            }
         }
+    }
+
+    public void markArrayDirty() {
+        this.isArrayClean = false;
+    }
+
+    public void markArrayClean() {
+        this.isArrayClean = true;
     }
 
     void primeForReuse() {
@@ -172,7 +191,11 @@ public final class WorldSection {
             throw new IllegalStateException();
         }
         if (ARRAY_REUSE_CACHE_COUNT.get() < ARRAY_REUSE_CACHE_SIZE) {
-            ARRAY_REUSE_CACHE.add(this.data);
+            if (this.isArrayClean) {
+                CLEAN_ARRAY_CACHE.add(this.data);
+            } else {
+                DIRTY_ARRAY_CACHE.add(this.data);
+            }
             ARRAY_REUSE_CACHE_COUNT.incrementAndGet();
         }
         this.data = null;
@@ -200,6 +223,9 @@ public final class WorldSection {
     public long set(int x, int y, int z, long id) {
         int idx = getIndex(x,y,z);
         long old = this.data[idx];
+        if (id != 0) {
+            this.markArrayDirty();
+        }
         this.data[idx] = id;
         return old;
     }

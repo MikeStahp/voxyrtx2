@@ -272,3 +272,7 @@ if (!isInGHA) {
         }
     }
 }
+task testArrayClean(type: JavaExec) {
+    mainClass = "me.cortex.voxy.common.world.ArrayCleanTest"
+    classpath = sourceSets.main.runtimeClasspath
+}

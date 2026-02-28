@@ -102,6 +102,7 @@ public class SaveLoadSystem3 {
                 blockData[i] = MemoryUtil.memGetLong(lutBasePtr + Short.toUnsignedLong(MemoryUtil.memGetShort(ptr)) * 8L);ptr += 2;
             }
         }
+        section.markArrayDirty();
         ptr = lutBasePtr + (metadata & 0xFFFF) * 8L;
         return true;
     }

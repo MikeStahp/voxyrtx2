@@ -361,6 +361,7 @@ public class SaveLoadSystem2 {
             hash *= 198729111; hash ^= hash >>> 32;
             section.data[lin2z(i)] = state;
         }
+        section.markArrayDirty();
         if (chash != hash) {
             Logger.error("Hash does not match what is expected, got: " + hash + " expected: " + chash);
             return false;
