@@ -74,6 +74,7 @@ public class SaveLoadSystem3 {
     }
 
     public static boolean deserialize(WorldSection section, MemoryBuffer data) {
+        section.markArrayDirty();
         long ptr = data.address;
         long key = MemoryUtil.memGetLong(ptr); ptr += 8;
 
