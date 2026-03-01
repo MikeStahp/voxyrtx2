@@ -222,6 +222,7 @@ public class SaveLoadSystem2 {
     }
 
     public static boolean deserialize(WorldSection section, MemoryBuffer data) {
+        section.markArrayDirty();
         var cache = DESERIALIZE_CACHE.get();
 
         long ptr = data.address;
