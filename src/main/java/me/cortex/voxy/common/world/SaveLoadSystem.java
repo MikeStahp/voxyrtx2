@@ -130,6 +130,7 @@ public class SaveLoadSystem {
             section.data[z2lin(i)] = state;
         }
         section.nonEmptyBlockCount = nonEmptyBlockCount;
+        section.markArrayDirty();
 
         if (VERIFY_HASH_ON_LOAD) {
             long pHash = 99;
