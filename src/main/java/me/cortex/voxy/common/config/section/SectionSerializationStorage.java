@@ -30,6 +30,7 @@ public class SectionSerializationStorage extends SectionStorage {
                 this.backend.deleteSectionData(into.key);
                 //TODO: regenerate the section from children
                 Arrays.fill(into._unsafeGetRawDataArray(), Mapper.AIR);
+                into.markArrayClean(); // Using Mapper.AIR which is 0, array is functionally clean
                 Logger.error("Section " + into.lvl + ", " + into.x + ", " + into.y + ", " + into.z + " was unable to load, removing");
                 return -1;
             } else {
