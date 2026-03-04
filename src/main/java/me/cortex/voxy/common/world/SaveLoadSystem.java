@@ -124,6 +124,7 @@ public class SaveLoadSystem {
         }
 
         int nonEmptyBlockCount = 0;
+        section.markArrayDirty();
         for (int i = 0; i < WorldSection.SECTION_VOLUME; i++) {
             long state = lut[Short.toUnsignedInt(MemoryUtil.memGetShort(ptr))]; ptr += 2; if (VERIFY_MEMORY_ACCESS && data.size<=(ptr-data.address)) throw new IllegalStateException("Memory access OOB");
             nonEmptyBlockCount += Mapper.isAir(state)?0:1;
