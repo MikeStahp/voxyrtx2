@@ -1,0 +1,3 @@
+## 2024-05-17 - [Eliminate Redundant Arrays.fill for Loaded Empty Sections]
+**Learning:** `ActiveSectionTracker` spent up to 10% of execution time redundantly zeroing arrays using `Arrays.fill` for sections that were loaded as "empty" or "air" but were placed in the pool. It wasn't tracking whether an array was already clean.
+**Action:** Implementing a dual cache structure (`CLEAN_ARRAY_CACHE` and `DIRTY_ARRAY_CACHE`) in `WorldSection` paired with a boolean tracker `isArrayClean` successfully skips re-zeroing clean arrays without adding major synchronization overhead. Direct modifiers of `section.data` must explicitly call `markArrayDirty()`.
