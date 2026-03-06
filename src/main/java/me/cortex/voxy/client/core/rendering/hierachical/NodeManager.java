@@ -251,8 +251,7 @@ public class NodeManager {
         }
     }
 
-    private void removeGeometryCached(long pos, int id) {
-        //Removes geometry possible with downloading to cache
+    private void removeGeometry(long pos, int id) {
         this.geometryManager.removeSection(id);
     }
 
@@ -346,7 +345,7 @@ public class NodeManager {
 
                             int meshId = request.removeAndUnRequire(i);
                             if (meshId != NULL_GEOMETRY_ID && meshId != EMPTY_GEOMETRY_ID) {
-                                this.removeGeometryCached(cPos, meshId);
+                                this.removeGeometry(cPos, meshId);
                             }
 
                             if (this.activeSectionMap.remove(cPos) == -1) {//TODO: verify the removed section is a request type of child and the request id matches this
@@ -460,7 +459,7 @@ public class NodeManager {
 
                         int meshId = request.removeAndUnRequire(i);
                         if (meshId != NULL_GEOMETRY_ID && meshId != EMPTY_GEOMETRY_ID) {
-                            this.removeGeometryCached(cPos, meshId);
+                            this.removeGeometry(cPos, meshId);
                         }
 
                         int cnid = this.activeSectionMap.remove(cPos);
@@ -653,7 +652,7 @@ public class NodeManager {
 
             int meshId = req.getChildMesh(i);
             if (meshId != EMPTY_GEOMETRY_ID && meshId != NULL_GEOMETRY_ID)
-                this.removeGeometryCached(childPos, meshId);
+                this.removeGeometry(childPos, meshId);
 
             //Remove from section tracker
             int cId = this.activeSectionMap.remove(childPos);
@@ -778,7 +777,7 @@ public class NodeManager {
                 //Free geometry and related memory for this node
                 int meshId = this.nodeData.getNodeGeometry(nodeId);
                 if (meshId != EMPTY_GEOMETRY_ID && meshId != NULL_GEOMETRY_ID)
-                    this.removeGeometryCached(pos, meshId);
+                    this.removeGeometry(pos, meshId);
 
                 this.nodeData.free(nodeId);
                 this.clearFreeId(nodeId);
@@ -809,7 +808,7 @@ public class NodeManager {
                 if (req.hasMeshSet()) {
                     int meshId = req.getMesh();
                     if (meshId != EMPTY_GEOMETRY_ID && meshId != NULL_GEOMETRY_ID)
-                        this.removeGeometryCached(pos, meshId);
+                        this.removeGeometry(pos, meshId);
                 }
 
             } else {
@@ -1335,7 +1334,7 @@ public class NodeManager {
                 throw new IllegalStateException("Unwatching position for geometry removal at: " + WorldEngine.pprintPos(pos) + " resulted in full removal");
             }
             //Remove geometry and set to null
-            this.removeGeometryCached(pos, meshId);
+            this.removeGeometry(pos, meshId);
             this.nodeData.setNodeGeometry(nodeId, NULL_GEOMETRY_ID);
             this.invalidateNode(nodeId);//Only need to invalidate on change
             this.nodeData.unmarkNodeGeometryInFlight(nodeId);//Remove geometry inflight as well, its removed
