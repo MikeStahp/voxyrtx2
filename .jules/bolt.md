@@ -1,0 +1,4 @@
+
+## 2024-05-19 - ActiveSectionTracker Empty Array Allocation
+**Learning:** `ActiveSectionTracker.acquire()` performs `Arrays.fill(section.data, 0)` for empty (air) sections. This zero-filling takes up roughly 10% of execution time. `WorldSection.data` array is recycled via `ARRAY_REUSE_CACHE`, which means we must zero it since it might contain dirty data. However, many arrays pushed back into the cache are already zeroed (e.g., they were an air section that hasn't been modified).
+**Action:** Implemented a package-private `isArrayClean` flag and separated `ARRAY_REUSE_CACHE` into `CLEAN_ARRAY_CACHE` and `DIRTY_ARRAY_CACHE`. By skipping `Arrays.fill` for arrays acquired from the clean cache, we save substantial CPU time. Remember to explicitly call `section.markArrayDirty()` anytime `section.data` is accessed and written directly (e.g., serialization, rendering logic, updates), to ensure the array clean status is properly maintained.

@@ -97,6 +97,9 @@ public class WorldUpdater {
                     emptinessStateChange = worldSection.updateLvl0State() ? 2 : 0;
                 }
             }
+            if (didStateChange) {
+                worldSection.markArrayDirty();
+            }
 
             if (didStateChange||(emptinessStateChange!=0)) {
                 //TODO: somehow foward the neighbors that are facing the updated area, this allows forwarding to the dirty consumer
