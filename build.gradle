@@ -272,3 +272,12 @@ if (!isInGHA) {
         }
     }
 }
+task runSectionTest(type: JavaExec) {
+    mainClass = 'me.cortex.voxy.common.world.ActiveSectionTracker'
+    classpath = sourceSets.main.runtimeClasspath
+}
+
+task runSectionTest2(type: JavaExec) {
+    mainClass = 'me.cortex.voxy.common.world.TestSection'
+    classpath = sourceSets.main.runtimeClasspath
+}
