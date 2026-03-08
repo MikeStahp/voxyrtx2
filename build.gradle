@@ -272,3 +272,12 @@ if (!isInGHA) {
         }
     }
 }
+tasks.register('testActiveSectionTracker', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'me.cortex.voxy.common.world.ActiveSectionTracker'
+}
+
+tasks.register('testWorldUpdater', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'me.cortex.voxy.common.world.WorldUpdater'
+}
