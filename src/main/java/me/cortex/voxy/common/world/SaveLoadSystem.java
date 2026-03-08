@@ -148,6 +148,7 @@ public class SaveLoadSystem {
                 return false;
             }
         }
+        section.markArrayDirty();
         return true;
     }
 }

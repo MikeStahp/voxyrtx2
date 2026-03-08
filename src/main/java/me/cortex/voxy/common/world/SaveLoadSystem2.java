@@ -366,6 +366,7 @@ public class SaveLoadSystem2 {
             return false;
         }
 
+        section.markArrayDirty();
         return true;
     }
 
