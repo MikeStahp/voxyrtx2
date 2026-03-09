@@ -54,6 +54,7 @@ public class Mapper {
 
     private final ReentrantLock biomeLock = new ReentrantLock();
     private final ConcurrentHashMap<String, BiomeEntry> biome2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
+    private final ConcurrentHashMap<Holder<Biome>, BiomeEntry> holderToBiomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
     private final ObjectArrayList<BiomeEntry> biomeId2biomeEntry = new ObjectArrayList<>();
 
     private Consumer<StateEntry> newStateCallback;
@@ -259,11 +260,16 @@ public class Mapper {
     }
 
     public int getIdForBiome(Holder<Biome> biome) {
+        var entry = this.holderToBiomeEntry.get(biome);
+        if (entry != null) {
+            return entry.id;
+        }
         String biomeId = biome.unwrapKey().get().location().toString();
-        var entry = this.biome2biomeEntry.get(biomeId);
+        entry = this.biome2biomeEntry.get(biomeId);
         if (entry == null) {
             entry = this.registerNewBiome(biomeId);
         }
+        this.holderToBiomeEntry.put(biome, entry);
         return entry.id;
     }
 
