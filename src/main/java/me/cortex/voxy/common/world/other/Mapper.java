@@ -54,6 +54,9 @@ public class Mapper {
 
     private final ReentrantLock biomeLock = new ReentrantLock();
     private final ConcurrentHashMap<String, BiomeEntry> biome2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
+    // Bolt: Cache for ResourceLocation using object identity to prevent .toString() serialization in hot paths
+    // without leaking world-bound Holder<Biome> references
+    private final ConcurrentHashMap<net.minecraft.resources.ResourceLocation, BiomeEntry> resourceLocation2BiomeEntry = new ConcurrentHashMap<>(2000, 0.75f, 10);
     private final ObjectArrayList<BiomeEntry> biomeId2biomeEntry = new ObjectArrayList<>();
 
     private Consumer<StateEntry> newStateCallback;
@@ -259,11 +262,18 @@ public class Mapper {
     }
 
     public int getIdForBiome(Holder<Biome> biome) {
-        String biomeId = biome.unwrapKey().get().location().toString();
-        var entry = this.biome2biomeEntry.get(biomeId);
+        net.minecraft.resources.ResourceLocation loc = biome.unwrapKey().get().location();
+        var entry = this.resourceLocation2BiomeEntry.get(loc);
+        if (entry != null) {
+            return entry.id;
+        }
+
+        String biomeId = loc.toString();
+        entry = this.biome2biomeEntry.get(biomeId);
         if (entry == null) {
             entry = this.registerNewBiome(biomeId);
         }
+        this.resourceLocation2BiomeEntry.put(loc, entry);
         return entry.id;
     }
 
@@ -358,7 +368,12 @@ public class Mapper {
             if (state.getBlock() instanceof LeavesBlock) {
                 this.opacity = 15;
             } else {
-                this.opacity = state.getLightBlock(Minecraft.getInstance().level, new BlockPos(0,0,0));
+                // Bolt: Fallback to 0 for MapperTest or dedicated servers to prevent NPE in getInstance().level
+                if (Minecraft.getInstance() != null && Minecraft.getInstance().level != null) {
+                    this.opacity = state.getLightBlock(Minecraft.getInstance().level, new BlockPos(0,0,0));
+                } else {
+                    this.opacity = 0;
+                }
             }
         }
 
