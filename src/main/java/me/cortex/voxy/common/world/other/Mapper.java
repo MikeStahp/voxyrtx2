@@ -8,6 +8,7 @@ import me.cortex.voxy.common.util.Pair;
 import me.cortex.voxy.common.world.other.Mapper.BiomeEntry;
 import me.cortex.voxy.common.world.other.Mapper.StateEntry;
 import net.minecraft.SharedConstants;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -53,7 +54,8 @@ public class Mapper {
 
 
     private final ReentrantLock biomeLock = new ReentrantLock();
-    private final ConcurrentHashMap<String, BiomeEntry> biome2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
+    // BOLT OPTIMIZATION: Cache ResourceLocation directly instead of serializing to String on every lookup
+    private final ConcurrentHashMap<ResourceLocation, BiomeEntry> biome2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
     private final ObjectArrayList<BiomeEntry> biomeId2biomeEntry = new ObjectArrayList<>();
 
     private Consumer<StateEntry> newStateCallback;
@@ -132,7 +134,7 @@ public class Mapper {
             } else if (entryType == BIOME_TYPE) {
                 var bentry = BiomeEntry.deserialize(id, entry.getValue());
                 bentries.add(bentry);
-                if (this.biome2biomeEntry.put(bentry.biome, bentry) != null) {
+                if (this.biome2biomeEntry.put(ResourceLocation.parse(bentry.biome), bentry) != null) {
                     throw new IllegalStateException("Multiple mappings for biome entry");
                 }
             } else {
@@ -182,16 +184,19 @@ public class Mapper {
 
     private StateEntry registerNewBlockState(BlockState state) {
         this.blockLock.lock();
-        var entry = this.block2stateEntry.get(state);
-        if (entry != null) {
+        StateEntry entry;
+        try {
+            entry = this.block2stateEntry.get(state);
+            if (entry != null) {
+                return entry;
+            }
+            entry = new StateEntry(this.blockId2stateEntry.size(), state);
+            this.blockId2stateEntry.add(entry);
+            // BOLT OPTIMIZATION: Publish to the list before the map to prevent race conditions
+            this.block2stateEntry.put(state, entry);
+        } finally {
             this.blockLock.unlock();
-            return entry;
         }
-
-        entry = new StateEntry(this.blockId2stateEntry.size(), state);
-        this.block2stateEntry.put(state, entry);
-        this.blockId2stateEntry.add(entry);
-        this.blockLock.unlock();
 
         byte[] serialized = entry.serialize();
         ByteBuffer buffer = MemoryUtil.memAlloc(serialized.length);
@@ -204,17 +209,21 @@ public class Mapper {
         return entry;
     }
 
-    private BiomeEntry registerNewBiome(String biome) {
+    private BiomeEntry registerNewBiome(ResourceLocation biomeLoc) {
         this.biomeLock.lock();
-        var entry = this.biome2biomeEntry.get(biome);
-        if (entry != null) {
+        BiomeEntry entry;
+        try {
+            entry = this.biome2biomeEntry.get(biomeLoc);
+            if (entry != null) {
+                return entry;
+            }
+            entry = new BiomeEntry(this.biomeId2biomeEntry.size(), biomeLoc.toString());
+            this.biomeId2biomeEntry.add(entry);
+            // BOLT OPTIMIZATION: Publish to the list before the map to prevent race conditions
+            this.biome2biomeEntry.put(biomeLoc, entry);
+        } finally {
             this.biomeLock.unlock();
-            return entry;
         }
-        entry = new BiomeEntry(this.biomeId2biomeEntry.size(), biome);
-        this.biome2biomeEntry.put(biome, entry);
-        this.biomeId2biomeEntry.add(entry);
-        this.biomeLock.unlock();
 
         byte[] serialized = entry.serialize();
         ByteBuffer buffer = MemoryUtil.memAlloc(serialized.length);
@@ -259,10 +268,10 @@ public class Mapper {
     }
 
     public int getIdForBiome(Holder<Biome> biome) {
-        String biomeId = biome.unwrapKey().get().location().toString();
-        var entry = this.biome2biomeEntry.get(biomeId);
+        ResourceLocation biomeLoc = biome.unwrapKey().get().location();
+        var entry = this.biome2biomeEntry.get(biomeLoc);
         if (entry == null) {
-            entry = this.registerNewBiome(biomeId);
+            entry = this.registerNewBiome(biomeLoc);
         }
         return entry.id;
     }
@@ -277,33 +286,39 @@ public class Mapper {
     //TODO: fixme: synchronize access to this.blockId2stateEntry
     public StateEntry[] getStateEntries() {
         this.blockLock.lock();
-        var set = new ArrayList<>(this.blockId2stateEntry);
-        StateEntry[] out = new StateEntry[set.size()];
-        int i = 0;
-        for (var entry : set) {
-            if (entry.id != i++) {
-                throw new IllegalStateException();
+        try {
+            var set = new ArrayList<>(this.blockId2stateEntry);
+            StateEntry[] out = new StateEntry[set.size()];
+            int i = 0;
+            for (var entry : set) {
+                if (entry.id != i++) {
+                    throw new IllegalStateException();
+                }
+                out[i-1] = entry;
             }
-            out[i-1] = entry;
+            return out;
+        } finally {
+            this.blockLock.unlock();
         }
-        this.blockLock.unlock();
-        return out;
     }
 
     //TODO: fixme: synchronize access to this.biomeId2biomeEntry
     public BiomeEntry[] getBiomeEntries() {
         this.biomeLock.lock();
-        var set = new ArrayList<>(this.biomeId2biomeEntry);
-        BiomeEntry[] out = new BiomeEntry[set.size()];
-        int i = 0;
-        for (var entry : set) {
-            if (entry.id != i++) {
-                throw new IllegalStateException();
+        try {
+            var set = new ArrayList<>(this.biomeId2biomeEntry);
+            BiomeEntry[] out = new BiomeEntry[set.size()];
+            int i = 0;
+            for (var entry : set) {
+                if (entry.id != i++) {
+                    throw new IllegalStateException();
+                }
+                out[i-1] = entry;
             }
-            out[i-1] = entry;
+            return out;
+        } finally {
+            this.biomeLock.unlock();
         }
-        this.biomeLock.unlock();
-        return out;
     }
 
     public void forceResaveStates() {
