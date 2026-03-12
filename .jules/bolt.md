@@ -1,0 +1,3 @@
+## 2024-05-24 - [Remove Unused GeometryCache]
+**Learning:** `GeometryCache` was instantiated and hooked up but never actively populated (its `put` method was never called). This dead code resulted in unnecessary `ReentrantLock` operations, object allocations (`Long2ObjectLinkedOpenHashMap`), and lookup overheads (`geometryCache.remove(pos)`) during critical section loading/unloading paths.
+**Action:** Always verify if a cache is actually being written to. Dead caches act as pure overhead. Removing them reduces complexity and improves performance.
