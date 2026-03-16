@@ -15,6 +15,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.level.biome.Biome;
@@ -54,6 +55,8 @@ public class Mapper {
 
     private final ReentrantLock biomeLock = new ReentrantLock();
     private final ConcurrentHashMap<String, BiomeEntry> biome2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
+    // Bolt: Caches BiomeEntry by ResourceLocation directly to bypass expensive `.toString()` allocations in hot paths
+    private final ConcurrentHashMap<ResourceLocation, BiomeEntry> resource2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
     private final ObjectArrayList<BiomeEntry> biomeId2biomeEntry = new ObjectArrayList<>();
 
     private Consumer<StateEntry> newStateCallback;
@@ -135,6 +138,7 @@ public class Mapper {
                 if (this.biome2biomeEntry.put(bentry.biome, bentry) != null) {
                     throw new IllegalStateException("Multiple mappings for biome entry");
                 }
+                this.resource2biomeEntry.put(ResourceLocation.parse(bentry.biome), bentry);
             } else {
                 throw new IllegalStateException("Unknown entryType");
             }
@@ -213,6 +217,7 @@ public class Mapper {
         }
         entry = new BiomeEntry(this.biomeId2biomeEntry.size(), biome);
         this.biome2biomeEntry.put(biome, entry);
+        this.resource2biomeEntry.put(ResourceLocation.parse(biome), entry);
         this.biomeId2biomeEntry.add(entry);
         this.biomeLock.unlock();
 
@@ -259,10 +264,17 @@ public class Mapper {
     }
 
     public int getIdForBiome(Holder<Biome> biome) {
-        String biomeId = biome.unwrapKey().get().location().toString();
-        var entry = this.biome2biomeEntry.get(biomeId);
+        // Bolt: Bypass expensive String allocation by caching ResourceLocation directly
+        ResourceLocation location = biome.unwrapKey().get().location();
+        var entry = this.resource2biomeEntry.get(location);
         if (entry == null) {
-            entry = this.registerNewBiome(biomeId);
+            String biomeId = location.toString();
+            entry = this.biome2biomeEntry.get(biomeId);
+            if (entry == null) {
+                entry = this.registerNewBiome(biomeId);
+            } else {
+                this.resource2biomeEntry.put(location, entry);
+            }
         }
         return entry.id;
     }
