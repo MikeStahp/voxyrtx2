@@ -1,0 +1,3 @@
+## 2024-05-18 - Avoid Locks on Voxel Render Hot Paths
+**Learning:** Adding synchronization (`ReentrantLock.lock()`) to hot path getter methods in `Mapper.java` (like `getBlockStateFromBlockId` and `getBlockStateOpacity`) creates severe lock contention in a voxel engine. These methods are called millions of times per frame/chunk mesh. Additionally, locking across disk I/O operations stall concurrent readers.
+**Action:** Do not use `ReentrantLock` for synchronizing reads on hot paths. Rely on lock-free thread-safe updates where possible, and always release locks before performing expensive operations like disk I/O (`storage.putIdMapping`).
