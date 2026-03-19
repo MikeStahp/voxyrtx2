@@ -9,6 +9,7 @@ import me.cortex.voxy.common.world.other.Mapper.BiomeEntry;
 import me.cortex.voxy.common.world.other.Mapper.StateEntry;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
@@ -54,6 +55,7 @@ public class Mapper {
 
     private final ReentrantLock biomeLock = new ReentrantLock();
     private final ConcurrentHashMap<String, BiomeEntry> biome2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
+    private final ConcurrentHashMap<ResourceLocation, BiomeEntry> biomeCache = new ConcurrentHashMap<>(2000,0.75f, 10);
     private final ObjectArrayList<BiomeEntry> biomeId2biomeEntry = new ObjectArrayList<>();
 
     private Consumer<StateEntry> newStateCallback;
@@ -259,10 +261,15 @@ public class Mapper {
     }
 
     public int getIdForBiome(Holder<Biome> biome) {
-        String biomeId = biome.unwrapKey().get().location().toString();
-        var entry = this.biome2biomeEntry.get(biomeId);
+        ResourceLocation location = biome.unwrapKey().get().location();
+        var entry = this.biomeCache.get(location);
         if (entry == null) {
-            entry = this.registerNewBiome(biomeId);
+            String biomeId = location.toString();
+            entry = this.biome2biomeEntry.get(biomeId);
+            if (entry == null) {
+                entry = this.registerNewBiome(biomeId);
+            }
+            this.biomeCache.put(location, entry);
         }
         return entry.id;
     }
@@ -358,7 +365,7 @@ public class Mapper {
             if (state.getBlock() instanceof LeavesBlock) {
                 this.opacity = 15;
             } else {
-                this.opacity = state.getLightBlock(Minecraft.getInstance().level, new BlockPos(0,0,0));
+                this.opacity = state.getLightBlock(Minecraft.getInstance() != null ? Minecraft.getInstance().level : null, new BlockPos(0,0,0));
             }
         }
 
