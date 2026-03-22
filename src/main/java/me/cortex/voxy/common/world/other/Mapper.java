@@ -11,6 +11,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -55,6 +56,8 @@ public class Mapper {
     private final ReentrantLock biomeLock = new ReentrantLock();
     private final ConcurrentHashMap<String, BiomeEntry> biome2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
     private final ObjectArrayList<BiomeEntry> biomeId2biomeEntry = new ObjectArrayList<>();
+    // Cache for ResourceLocation to avoid expensive .toString() calls in hot paths
+    private final ConcurrentHashMap<ResourceLocation, BiomeEntry> resource2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
 
     private Consumer<StateEntry> newStateCallback;
     private Consumer<BiomeEntry> newBiomeCallback;
@@ -259,11 +262,20 @@ public class Mapper {
     }
 
     public int getIdForBiome(Holder<Biome> biome) {
-        String biomeId = biome.unwrapKey().get().location().toString();
-        var entry = this.biome2biomeEntry.get(biomeId);
+        ResourceLocation location = biome.unwrapKey().get().location();
+        // ⚡ Bolt Optimization: Bypass string serialization by caching the ResourceLocation directly.
+        // This prevents severe allocation overhead from location.toString() in hot paths like voxelization.
+        var entry = this.resource2biomeEntry.get(location);
+        if (entry != null) {
+            return entry.id;
+        }
+
+        String biomeId = location.toString();
+        entry = this.biome2biomeEntry.get(biomeId);
         if (entry == null) {
             entry = this.registerNewBiome(biomeId);
         }
+        this.resource2biomeEntry.put(location, entry);
         return entry.id;
     }
 
