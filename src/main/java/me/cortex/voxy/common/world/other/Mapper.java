@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.lwjgl.system.MemoryUtil;
+import net.minecraft.resources.ResourceLocation;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -54,6 +55,9 @@ public class Mapper {
 
     private final ReentrantLock biomeLock = new ReentrantLock();
     private final ConcurrentHashMap<String, BiomeEntry> biome2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
+    // ⚡ Bolt: Cache ResourceLocation -> BiomeEntry directly to prevent severe string allocation overhead
+    // from calling .toString() on ResourceLocations in the voxelization hotpath.
+    private final ConcurrentHashMap<ResourceLocation, BiomeEntry> resourceLocation2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
     private final ObjectArrayList<BiomeEntry> biomeId2biomeEntry = new ObjectArrayList<>();
 
     private Consumer<StateEntry> newStateCallback;
@@ -259,10 +263,12 @@ public class Mapper {
     }
 
     public int getIdForBiome(Holder<Biome> biome) {
-        String biomeId = biome.unwrapKey().get().location().toString();
-        var entry = this.biome2biomeEntry.get(biomeId);
+        var location = biome.unwrapKey().get().location();
+        var entry = this.resourceLocation2biomeEntry.get(location);
         if (entry == null) {
+            String biomeId = location.toString();
             entry = this.registerNewBiome(biomeId);
+            this.resourceLocation2biomeEntry.put(location, entry);
         }
         return entry.id;
     }
@@ -358,7 +364,11 @@ public class Mapper {
             if (state.getBlock() instanceof LeavesBlock) {
                 this.opacity = 15;
             } else {
-                this.opacity = state.getLightBlock(Minecraft.getInstance().level, new BlockPos(0,0,0));
+                if (Minecraft.getInstance() != null && Minecraft.getInstance().level != null) {
+                    this.opacity = state.getLightBlock(Minecraft.getInstance().level, new BlockPos(0,0,0));
+                } else {
+                    this.opacity = 0; // fallback for tests or dedicated servers
+                }
             }
         }
 
