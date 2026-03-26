@@ -315,7 +315,8 @@ public class Mapper {
             if (entry.state.isAir() && entry.id == 0) {
                 continue;
             }
-            if (this.blockId2stateEntry.indexOf(entry) != entry.id) {
+            // Use O(1) index-based lookup instead of O(N) indexOf to prevent an O(N^2) bottleneck during world loads/saves
+            if (this.blockId2stateEntry.get(entry.id) != entry) {
                 throw new IllegalStateException("State Id NOT THE SAME, very critically bad. arr:" + this.blockId2stateEntry.indexOf(entry) + " entry: " + entry.id);
             }
             byte[] serialized = entry.serialize();
@@ -327,7 +328,8 @@ public class Mapper {
         }
 
         for (var entry : biomes) {
-            if (this.biomeId2biomeEntry.indexOf(entry) != entry.id) {
+            // Use O(1) index-based lookup instead of O(N) indexOf to prevent an O(N^2) bottleneck during world loads/saves
+            if (this.biomeId2biomeEntry.get(entry.id) != entry) {
                 throw new IllegalStateException("Biome Id NOT THE SAME, very critically bad");
             }
 
