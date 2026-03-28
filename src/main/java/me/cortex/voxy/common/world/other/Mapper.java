@@ -19,6 +19,7 @@ import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -54,6 +55,7 @@ public class Mapper {
 
     private final ReentrantLock biomeLock = new ReentrantLock();
     private final ConcurrentHashMap<String, BiomeEntry> biome2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
+    private final ConcurrentHashMap<ResourceLocation, BiomeEntry> fastBiome2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
     private final ObjectArrayList<BiomeEntry> biomeId2biomeEntry = new ObjectArrayList<>();
 
     private Consumer<StateEntry> newStateCallback;
@@ -135,6 +137,7 @@ public class Mapper {
                 if (this.biome2biomeEntry.put(bentry.biome, bentry) != null) {
                     throw new IllegalStateException("Multiple mappings for biome entry");
                 }
+                this.fastBiome2biomeEntry.put(ResourceLocation.parse(bentry.biome), bentry);
             } else {
                 throw new IllegalStateException("Unknown entryType");
             }
@@ -213,6 +216,7 @@ public class Mapper {
         }
         entry = new BiomeEntry(this.biomeId2biomeEntry.size(), biome);
         this.biome2biomeEntry.put(biome, entry);
+        this.fastBiome2biomeEntry.put(ResourceLocation.parse(biome), entry);
         this.biomeId2biomeEntry.add(entry);
         this.biomeLock.unlock();
 
@@ -259,10 +263,10 @@ public class Mapper {
     }
 
     public int getIdForBiome(Holder<Biome> biome) {
-        String biomeId = biome.unwrapKey().get().location().toString();
-        var entry = this.biome2biomeEntry.get(biomeId);
+        ResourceLocation location = biome.unwrapKey().get().location();
+        var entry = this.fastBiome2biomeEntry.get(location);
         if (entry == null) {
-            entry = this.registerNewBiome(biomeId);
+            entry = this.registerNewBiome(location.toString());
         }
         return entry.id;
     }
@@ -315,7 +319,7 @@ public class Mapper {
             if (entry.state.isAir() && entry.id == 0) {
                 continue;
             }
-            if (this.blockId2stateEntry.indexOf(entry) != entry.id) {
+            if (this.blockId2stateEntry.get(entry.id) != entry) {
                 throw new IllegalStateException("State Id NOT THE SAME, very critically bad. arr:" + this.blockId2stateEntry.indexOf(entry) + " entry: " + entry.id);
             }
             byte[] serialized = entry.serialize();
@@ -327,7 +331,7 @@ public class Mapper {
         }
 
         for (var entry : biomes) {
-            if (this.biomeId2biomeEntry.indexOf(entry) != entry.id) {
+            if (this.biomeId2biomeEntry.get(entry.id) != entry) {
                 throw new IllegalStateException("Biome Id NOT THE SAME, very critically bad");
             }
 
