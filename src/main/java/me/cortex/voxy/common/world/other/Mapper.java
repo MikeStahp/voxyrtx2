@@ -19,6 +19,7 @@ import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -54,6 +55,7 @@ public class Mapper {
 
     private final ReentrantLock biomeLock = new ReentrantLock();
     private final ConcurrentHashMap<String, BiomeEntry> biome2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
+    private final ConcurrentHashMap<ResourceLocation, BiomeEntry> resourceLocation2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
     private final ObjectArrayList<BiomeEntry> biomeId2biomeEntry = new ObjectArrayList<>();
 
     private Consumer<StateEntry> newStateCallback;
@@ -259,11 +261,21 @@ public class Mapper {
     }
 
     public int getIdForBiome(Holder<Biome> biome) {
-        String biomeId = biome.unwrapKey().get().location().toString();
-        var entry = this.biome2biomeEntry.get(biomeId);
+        // Bolt: Optimize biome ID lookup by caching via ResourceLocation directly.
+        // Bypasses the expensive .toString() allocation on every voxel ingestion call.
+        // We do not cache Holder<Biome> directly to avoid world-bound memory leaks.
+        ResourceLocation resourceLocation = biome.unwrapKey().get().location();
+        var entry = this.resourceLocation2biomeEntry.get(resourceLocation);
+        if (entry != null) {
+            return entry.id;
+        }
+
+        String biomeId = resourceLocation.toString();
+        entry = this.biome2biomeEntry.get(biomeId);
         if (entry == null) {
             entry = this.registerNewBiome(biomeId);
         }
+        this.resourceLocation2biomeEntry.putIfAbsent(resourceLocation, entry);
         return entry.id;
     }
 
