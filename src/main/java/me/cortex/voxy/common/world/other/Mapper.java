@@ -15,6 +15,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.level.biome.Biome;
@@ -54,6 +55,7 @@ public class Mapper {
 
     private final ReentrantLock biomeLock = new ReentrantLock();
     private final ConcurrentHashMap<String, BiomeEntry> biome2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
+    private final ConcurrentHashMap<ResourceLocation, BiomeEntry> resource2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
     private final ObjectArrayList<BiomeEntry> biomeId2biomeEntry = new ObjectArrayList<>();
 
     private Consumer<StateEntry> newStateCallback;
@@ -259,10 +261,17 @@ public class Mapper {
     }
 
     public int getIdForBiome(Holder<Biome> biome) {
-        String biomeId = biome.unwrapKey().get().location().toString();
-        var entry = this.biome2biomeEntry.get(biomeId);
+        // PERF: Bypass slow .toString() serialization on ResourceLocation in hot path by caching
+        // the direct object instead of creating a new String on every biome lookup.
+        ResourceLocation loc = biome.unwrapKey().get().location();
+        var entry = this.resource2biomeEntry.get(loc);
         if (entry == null) {
-            entry = this.registerNewBiome(biomeId);
+            String biomeId = loc.toString();
+            entry = this.biome2biomeEntry.get(biomeId);
+            if (entry == null) {
+                entry = this.registerNewBiome(biomeId);
+            }
+            this.resource2biomeEntry.put(loc, entry);
         }
         return entry.id;
     }
@@ -315,7 +324,9 @@ public class Mapper {
             if (entry.state.isAir() && entry.id == 0) {
                 continue;
             }
-            if (this.blockId2stateEntry.indexOf(entry) != entry.id) {
+            // PERF: Replaced O(N) indexOf linear scan on ObjectArrayList with O(1) direct index lookup.
+            // This prevents an O(N^2) bottleneck when forcing state resaves during world load/save.
+            if (this.blockId2stateEntry.get(entry.id) != entry) {
                 throw new IllegalStateException("State Id NOT THE SAME, very critically bad. arr:" + this.blockId2stateEntry.indexOf(entry) + " entry: " + entry.id);
             }
             byte[] serialized = entry.serialize();
@@ -327,7 +338,8 @@ public class Mapper {
         }
 
         for (var entry : biomes) {
-            if (this.biomeId2biomeEntry.indexOf(entry) != entry.id) {
+            // PERF: Replaced O(N) indexOf linear scan on ObjectArrayList with O(1) direct index lookup.
+            if (this.biomeId2biomeEntry.get(entry.id) != entry) {
                 throw new IllegalStateException("Biome Id NOT THE SAME, very critically bad");
             }
 
