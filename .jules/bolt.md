@@ -1,0 +1,3 @@
+## 2024-05-18 - [UnifiedServiceThreadPool wait/notify optimization]
+**Learning:** The thread pool scaling and shutdown loops in `UnifiedServiceThreadPool` used busy-waiting `Thread.sleep()` in `while(true)` blocks, causing unnecessary CPU context switches and polling latency (up to 100ms per shutdown sequence or thread count change).
+**Action:** Replaced busy-waiting with `this.threads.wait()` and `this.threads.notifyAll()`. Next time, look out for explicit `Thread.sleep` polling loops in concurrent code, as replacing them with proper monitor locks (`wait`/`notify` or `CountDownLatch`) avoids CPU overhead and provides instant responsiveness. Ensure `notifyAll()` is used securely when removing items from the list, specifically in the worker thread clean-up.
