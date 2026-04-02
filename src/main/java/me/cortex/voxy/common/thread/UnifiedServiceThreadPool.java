@@ -42,16 +42,17 @@ public class UnifiedServiceThreadPool {
                 }
             }
         }
-        while (true) {
-            synchronized (this.threads) {
-                if (this.threads.size() == threads) return true;
-            }
-            try {
-                Thread.sleep(50);
-            } catch (InterruptedException e) {
-                throw new RuntimeException(e);
+        // Use wait/notify instead of Thread.sleep polling to avoid unnecessary CPU cycles and improve response time
+        synchronized (this.threads) {
+            while (this.threads.size() != threads) {
+                try {
+                    this.threads.wait();
+                } catch (InterruptedException e) {
+                    throw new RuntimeException(e);
+                }
             }
         }
+        return true;
     }
 
     private void workerThread() {
@@ -60,22 +61,21 @@ public class UnifiedServiceThreadPool {
         //We are exiting, remove self from list of threads
         synchronized (this.threads) {
             this.threads.remove(Thread.currentThread());
+            this.threads.notifyAll();
         }
     }
 
     public void shutdown() {
         this.serviceManager.shutdown();
         this.selfBlock.release(10000);
-        while (true) {
-            synchronized (this.threads) {
-                if (this.threads.isEmpty()) {
-                    break;
+        // Wait efficiently for all threads to terminate without busy sleeping
+        synchronized (this.threads) {
+            while (!this.threads.isEmpty()) {
+                try {
+                    this.threads.wait();
+                } catch (InterruptedException e) {
+                    throw new RuntimeException(e);
                 }
-            }
-            try {
-                Thread.sleep(100);
-            } catch (InterruptedException e) {
-                throw new RuntimeException(e);
             }
         }
         this.selfBlock.free();
