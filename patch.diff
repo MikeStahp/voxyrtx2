@@ -1,0 +1,10 @@
+--- src/main/java/me/cortex/voxy/common/world/other/Mapper.java
++++ src/main/java/me/cortex/voxy/common/world/other/Mapper.java
+@@ -333,7 +333,7 @@
+         }
+
+         for (var entry : biomes) {
+-            if (this.biomeId2biomeEntry.indexOf(entry) != entry.id) {
++            if (this.biomeId2biomeEntry.size() <= entry.id || this.biomeId2biomeEntry.get(entry.id) != entry) {
+                 throw new IllegalStateException("Biome Id NOT THE SAME, very critically bad");
+             }

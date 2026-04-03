@@ -1,0 +1,3 @@
+## 2024-04-03 - Mapper.java Object Allocation and O(N) Loop Bottlenecks
+**Learning:** In performance-critical hot paths like `Mapper.java` voxelization coordinate mapping, calling `.toString()` on `ResourceLocation` objects causes severe object allocation overhead. Additionally, using `indexOf` on `ObjectArrayList` for validation checks within `forceResaveStates()` creates an O(N^2) bottleneck during world loads and saves.
+**Action:** Bypass string serialization overhead by caching `ResourceLocation` directly using a `ConcurrentHashMap` for O(1) lookups. When verifying ordering/indexes in arrays where the item ID strictly corresponds to its index, always prefer O(1) direct index lookups (e.g., `arr.get(entry.id) == entry`) instead of O(N) `indexOf` searches.
