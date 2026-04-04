@@ -10,6 +10,9 @@ import java.util.Random;
 public class RingTracker {
     //TODO: replace with custom map that removes elements if its mapped to 0
     private final Long2ByteOpenHashMap operations = new Long2ByteOpenHashMap(1<<13);
+    {
+        this.operations.defaultReturnValue((byte) 0);
+    }
     private final int[] boundDist;
     private final int radius;
     private int centerX;
