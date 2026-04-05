@@ -1,0 +1,3 @@
+## 2024-04-05 - O(N²) array lookups in forceResaveStates and ResourceLocation string allocation
+**Learning:** The hot path method `getIdForBiome` continuously re-allocates memory by invoking `ResourceLocation.toString()`, producing garbage. Similarly, `Mapper.forceResaveStates()` iterates through arrays using an O(N²) `indexOf` call, leading to extreme bottlenecks during saves/loads on larger worlds.
+**Action:** Cache the `ResourceLocation` object directly in a `ConcurrentHashMap` in `getIdForBiome`. Instead of `indexOf` on an array list with guaranteed index-ordering, use O(1) index-based lookups like `arr.get(entry.id) == entry`.
