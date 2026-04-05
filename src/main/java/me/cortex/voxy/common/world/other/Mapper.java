@@ -54,6 +54,7 @@ public class Mapper {
 
     private final ReentrantLock biomeLock = new ReentrantLock();
     private final ConcurrentHashMap<String, BiomeEntry> biome2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
+    private final ConcurrentHashMap<net.minecraft.resources.ResourceLocation, BiomeEntry> resLoc2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
     private final ObjectArrayList<BiomeEntry> biomeId2biomeEntry = new ObjectArrayList<>();
 
     private Consumer<StateEntry> newStateCallback;
@@ -259,10 +260,15 @@ public class Mapper {
     }
 
     public int getIdForBiome(Holder<Biome> biome) {
-        String biomeId = biome.unwrapKey().get().location().toString();
-        var entry = this.biome2biomeEntry.get(biomeId);
+        var location = biome.unwrapKey().get().location();
+        var entry = this.resLoc2biomeEntry.get(location);
         if (entry == null) {
-            entry = this.registerNewBiome(biomeId);
+            String biomeId = location.toString();
+            entry = this.biome2biomeEntry.get(biomeId);
+            if (entry == null) {
+                entry = this.registerNewBiome(biomeId);
+            }
+            this.resLoc2biomeEntry.putIfAbsent(location, entry);
         }
         return entry.id;
     }
@@ -315,7 +321,7 @@ public class Mapper {
             if (entry.state.isAir() && entry.id == 0) {
                 continue;
             }
-            if (this.blockId2stateEntry.indexOf(entry) != entry.id) {
+            if (this.blockId2stateEntry.get(entry.id) != entry) {
                 throw new IllegalStateException("State Id NOT THE SAME, very critically bad. arr:" + this.blockId2stateEntry.indexOf(entry) + " entry: " + entry.id);
             }
             byte[] serialized = entry.serialize();
@@ -327,7 +333,7 @@ public class Mapper {
         }
 
         for (var entry : biomes) {
-            if (this.biomeId2biomeEntry.indexOf(entry) != entry.id) {
+            if (this.biomeId2biomeEntry.get(entry.id) != entry) {
                 throw new IllegalStateException("Biome Id NOT THE SAME, very critically bad");
             }
 
