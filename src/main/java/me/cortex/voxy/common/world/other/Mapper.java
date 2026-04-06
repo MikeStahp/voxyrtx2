@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
@@ -54,6 +55,7 @@ public class Mapper {
 
     private final ReentrantLock biomeLock = new ReentrantLock();
     private final ConcurrentHashMap<String, BiomeEntry> biome2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
+    private final ConcurrentHashMap<ResourceLocation, BiomeEntry> resLoc2biomeEntry = new ConcurrentHashMap<>(2000,0.75f, 10);
     private final ObjectArrayList<BiomeEntry> biomeId2biomeEntry = new ObjectArrayList<>();
 
     private Consumer<StateEntry> newStateCallback;
@@ -259,10 +261,19 @@ public class Mapper {
     }
 
     public int getIdForBiome(Holder<Biome> biome) {
-        String biomeId = biome.unwrapKey().get().location().toString();
-        var entry = this.biome2biomeEntry.get(biomeId);
+        // PERF: ResourceLocation instances are typically cached/reused in Minecraft.
+        // We use resLoc2biomeEntry to lookup directly by the object rather than paying
+        // the heavy cost of allocating a new String via `location.toString()` on every single
+        // voxel ingestion/mapping lookup in hot loops.
+        ResourceLocation location = biome.unwrapKey().get().location();
+        var entry = this.resLoc2biomeEntry.get(location);
         if (entry == null) {
-            entry = this.registerNewBiome(biomeId);
+            String biomeId = location.toString();
+            entry = this.biome2biomeEntry.get(biomeId);
+            if (entry == null) {
+                entry = this.registerNewBiome(biomeId);
+            }
+            this.resLoc2biomeEntry.put(location, entry);
         }
         return entry.id;
     }
