@@ -1,0 +1,3 @@
+## 2024-04-08 - FastUtil Primitive Map `getOrDefault` Overhead
+**Learning:** FastUtil primitive maps (like `Long2ByteOpenHashMap`, `Reference2IntOpenHashMap`) implement `getOrDefault` in a way that is less optimal than manually configuring the map. `getOrDefault` can trigger a secondary lookup (`containsKey`) internally, or inherit an Object-based version that causes autoboxing overhead (e.g. `Integer` for `-1`).
+**Action:** When using FastUtil maps in hot paths, always explicitly set `defaultReturnValue` during initialization and use the primitive `.get()` or `.getInt()` methods directly instead of `getOrDefault`.
