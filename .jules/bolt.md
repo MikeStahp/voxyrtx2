@@ -1,0 +1,3 @@
+## 2024-05-22 - FastUtil primitive map getOrDefault boxing
+**Learning:** In performance-critical hot paths using FastUtil primitive maps (e.g., `Long2ByteOpenHashMap`), using `getOrDefault(key, default)` can trigger a double-lookup (first `get`, then `containsKey`) and potentially auto-boxing if generic types are inferred in older FastUtil versions.
+**Action:** When `getOrDefault` is strictly used with a constant default value (like `0`), configure the map via `map.defaultReturnValue(default)` during initialization. Replace `getOrDefault` calls with `map.get(key)` to remain completely in unboxed primitives and avoid the secondary `containsKey` check.
