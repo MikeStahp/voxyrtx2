@@ -18,6 +18,8 @@ public class SectionUpdateRouter implements ISectionWatcher {
     {
         for (int i = 0; i < this.slices.length; i++) {
             this.slices[i] = new Long2ByteOpenHashMap();
+            // ⚡ Bolt: Set default return value to avoid auto-boxing and secondary lookups in getOrDefault
+            this.slices[i].defaultReturnValue((byte) 0);
             this.locks[i] = new StampedLock();
         }
     }
@@ -46,7 +48,9 @@ public class SectionUpdateRouter implements ISectionWatcher {
         byte delta = 0;
         {
             long stamp = lock.readLock();
-            byte current = set.getOrDefault(position, (byte) 0);
+            // ⚡ Bolt: Use get() instead of getOrDefault() since defaultReturnValue is configured.
+            // This avoids a redundant secondary lookup and auto-boxing that FastUtil performs internally.
+            byte current = set.get(position);
             delta = (byte) (current&types);
             current |= (byte) types;
             delta ^= (byte) (current&types);
@@ -56,7 +60,7 @@ public class SectionUpdateRouter implements ISectionWatcher {
                     lock.unlockRead(stamp);
                     stamp = lock.writeLock();
                     //We need to recompute as we failed to acquire an immediate write lock
-                    current = set.getOrDefault(position, (byte) 0);
+                    current = set.get(position);
                     delta = (byte) (current&types);
                     current |= (byte) types;
                     delta ^= (byte) (current&types);
@@ -87,7 +91,7 @@ public class SectionUpdateRouter implements ISectionWatcher {
 
         long stamp = lock.readLock();
 
-        byte current = set.getOrDefault(position, (byte)0);
+        byte current = set.get(position);
         if (current == 0) {
             throw new IllegalStateException("Section pos not in map " + WorldEngine.pprintPos(position));
         }
@@ -98,7 +102,7 @@ public class SectionUpdateRouter implements ISectionWatcher {
                 lock.unlockRead(stamp);
                 stamp = lock.writeLock();
 
-                current = set.getOrDefault(position, (byte)0);
+                current = set.get(position);
                 if (current == 0) {
                     throw new IllegalStateException("Section pos not in map " + WorldEngine.pprintPos(position));
                 }
@@ -125,7 +129,7 @@ public class SectionUpdateRouter implements ISectionWatcher {
         var set = this.slices[idx];
         var lock = this.locks[idx];
         long stamp = lock.readLock();
-        int ret = set.getOrDefault(position, (byte) 0);
+        int ret = set.get(position);
         lock.unlockRead(stamp);
         return ret;
     }
@@ -138,7 +142,7 @@ public class SectionUpdateRouter implements ISectionWatcher {
         var lock = this.locks[idx];
 
         long stamp = lock.readLock();
-        byte types = (byte) (set.getOrDefault(position, (byte) 0)&type);
+        byte types = (byte) (set.get(position)&type);
         lock.unlockRead(stamp);
 
         if (types!=0) {
@@ -157,7 +161,7 @@ public class SectionUpdateRouter implements ISectionWatcher {
         var lock = this.locks[idx];
 
         long stamp = lock.readLock();
-        byte types = set.getOrDefault(position, (byte) 0);
+        byte types = set.get(position);
         lock.unlockRead(stamp);
         if ((types&UPDATE_TYPE_BLOCK_BIT)!=0) {
             this.renderMeshGen.accept(position);
