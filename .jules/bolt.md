@@ -1,0 +1,4 @@
+
+## 2024-05-24 - Unboxed Primitive Access in SectionUpdateRouter
+**Learning:** The `SectionUpdateRouter` uses FastUtil maps (`Long2ByteOpenHashMap`) to track section updates, which is a performance-critical hot path. Internally, `getOrDefault(key, default)` in FastUtil maps first checks if the key exists using `containsKey` and then fetches the value. When the map is uninitialized with `defaultReturnValue`, using `getOrDefault` can also introduce implicit autoboxing overhead.
+**Action:** When initializing FastUtil primitive maps that track default-like states (such as delta bits or empty states), explicitly call `.defaultReturnValue()` upon instantiation. Then, use the simple `.get(key)` method instead of `.getOrDefault(key, default)`. This ensures a single unboxed primitive lookup path, saving overhead on `containsKey` checks and implicit autoboxing, yielding measurable throughput gains in tight, high-frequency update loops.
