@@ -1,0 +1,3 @@
+## 2025-03-03 - FastUtil getOrDefault Boxing Overhead
+**Learning:** In performance-critical hot paths (like `SectionUpdateRouter` and `WorldConversionFactory`), calling FastUtil's `getOrDefault(key, default)` when the default matches the map's configured `defaultReturnValue` causes implicit auto-boxing of the return value and triggers an unnecessary `containsKey(key)` lookup internally, negating the primitive benefits of FastUtil.
+**Action:** When using FastUtil maps for primitive tracking in hot loops, always explicitly configure `map.defaultReturnValue(defaultValue)` at instantiation, and replace `getOrDefault` calls with the unboxed map access method (e.g., `set.get(key)` or `map.getInt(key)`).
