@@ -1,0 +1,3 @@
+## 2024-05-24 - FastUtil Primitive Map Lookups
+**Learning:** FastUtil primitive maps (e.g. `Long2ByteOpenHashMap`, `Reference2IntOpenHashMap`) perform an internal `containsKey` check when `getOrDefault` is called with a default value matching the map's configured `defaultReturnValue`. This causes two map lookups per cache miss instead of one, and also causes auto-boxing overhead if not using primitive-specific methods.
+**Action:** When using FastUtil maps in hot paths, initialize them with a specific `defaultReturnValue` (e.g. `(byte)0` or `-1`) and use the direct primitive getter (e.g. `get()` or `getInt()`) to completely eliminate the secondary lookup and boxing overhead.
