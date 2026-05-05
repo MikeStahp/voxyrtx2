@@ -1,0 +1,3 @@
+## 2024-10-24 - [FastUtil Map Lookups Optimization]
+**Learning:** For FastUtil maps, explicitly setting `defaultReturnValue` at instantiation allows replacing `getOrDefault(key, default)` with the direct `get(key)` or `getInt(key)` methods. This avoids auto-boxing and secondary hash lookups internally performed by FastUtil when `getOrDefault` matches the configured default value. It works for primitive maps and object maps (where the default is `null`).
+**Action:** When creating FastUtil maps in hot paths (like `SectionUpdateRouter` and `WorldConversionFactory`), configure `defaultReturnValue` immediately and use direct `get*` methods instead of `getOrDefault`.

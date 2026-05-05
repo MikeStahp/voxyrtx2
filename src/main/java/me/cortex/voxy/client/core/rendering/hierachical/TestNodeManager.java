@@ -105,15 +105,14 @@ public class TestNodeManager {
     }
     private static class Watcher implements ISectionWatcher {
         private final Long2ByteOpenHashMap updateTypes = new Long2ByteOpenHashMap();
+        {
+            this.updateTypes.defaultReturnValue((byte) 0);
+        }
 
         @Override
         public boolean watch(long position, int types) {
-            byte current = 0;
-            boolean had = false;
-            if (this.updateTypes.containsKey(position)) {
-                current = this.updateTypes.get(position);
-                had = true;
-            }
+            boolean had = this.updateTypes.containsKey(position);
+            byte current = this.updateTypes.get(position);
             if (had && current == 0) {
                 throw new IllegalStateException();
             }
@@ -141,7 +140,7 @@ public class TestNodeManager {
 
         @Override
         public int get(long position) {
-            return this.updateTypes.getOrDefault(position, (byte) 0);
+            return this.updateTypes.get(position);
         }
 
         private static String[] getPrettyTypes(int msk) {
