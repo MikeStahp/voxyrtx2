@@ -229,12 +229,13 @@ public abstract class ScanMesher2D {
         var r = new Random(0);
         float DENSITY = 0.90f;
         int RANGE = 3;
+        long[] data = new long[32*32];
+        long[] out = new long[32*32];
         while (true) {
-            long[] data = new long[32*32];
             for (int i = 0; i < data.length; i++) {
                 data[i] =  r.nextFloat()<DENSITY?(r.nextInt(RANGE)+1):0;
             }
-            long[] out = new long[32*32];
+            java.util.Arrays.fill(out, 0);
             var mesher = new ScanMesher2D(){
 
                 @Override
