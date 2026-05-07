@@ -1,0 +1,3 @@
+## 2024-05-07 - Optimize FastUtil Map Lookups
+**Learning:** FastUtil maps like `Long2ByteOpenHashMap` and `Reference2IntOpenHashMap` have an implicit internal secondary lookup `containsKey` inside `getOrDefault`. In extremely hot code paths like SectionUpdateRouter, this overhead can be bypassed completely by setting `.defaultReturnValue()` at instantiation and using `.get()` / `.getInt()` directly.
+**Action:** Whenever introducing or using FastUtil primitives maps for lookups where a fallback default value is expected when missing, always explicitly configure `.defaultReturnValue()` upon instantiation and replace `getOrDefault` with the primitive `get()` equivalent to save CPU cycles and prevent autoboxing overhead.
