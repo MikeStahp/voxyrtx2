@@ -1,0 +1,3 @@
+## 2025-02-12 - Primitive map defaultReturnValue configuration
+**Learning:** In performance-critical hot paths, using FastUtil primitive or reference-to-primitive maps (e.g., `Long2ByteOpenHashMap`, `Reference2IntOpenHashMap`) with `getOrDefault(key, default)` incurs unnecessary overhead due to internal implicit redundant secondary lookups (`containsKey()`).
+**Action:** Always configure the `defaultReturnValue` at map initialization or when dynamically computing map instances. Then, replace `getOrDefault(key, default)` with the direct primitive getter like `.get(key)` or `.getInt(key)` for optimal lookup performance.
