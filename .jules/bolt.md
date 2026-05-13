@@ -1,0 +1,3 @@
+## 2025-02-12 - FastUtil Object Map defaultReturnValue performance overhead
+**Learning:** For FastUtil primitive maps like `Long2ByteOpenHashMap` and `Reference2IntOpenHashMap`, `getOrDefault` causes an implicit fallback check and can cause autoboxing overhead (or even fall back to the generic `Map` interface's `getOrDefault` in some FastUtil versions).
+**Action:** When dynamically creating or declaring FastUtil primitive maps, always set `map.defaultReturnValue(default)` at initialization and replace `.getOrDefault(key, default)` with the direct `get(key)` / `getInt(key)` methods. This prevents potential boxing/allocations and speeds up hot-path map lookups.
