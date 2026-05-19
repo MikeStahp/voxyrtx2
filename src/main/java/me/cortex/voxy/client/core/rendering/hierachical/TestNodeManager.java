@@ -105,15 +105,14 @@ public class TestNodeManager {
     }
     private static class Watcher implements ISectionWatcher {
         private final Long2ByteOpenHashMap updateTypes = new Long2ByteOpenHashMap();
+        {
+            this.updateTypes.defaultReturnValue((byte) 0);
+        }
 
         @Override
         public boolean watch(long position, int types) {
-            byte current = 0;
-            boolean had = false;
-            if (this.updateTypes.containsKey(position)) {
-                current = this.updateTypes.get(position);
-                had = true;
-            }
+            byte current = this.updateTypes.get(position);
+            boolean had = current != 0 || this.updateTypes.containsKey(position);
             if (had && current == 0) {
                 throw new IllegalStateException();
             }
@@ -125,10 +124,10 @@ public class TestNodeManager {
 
         @Override
         public boolean unwatch(long position, int types) {
-            if (!this.updateTypes.containsKey(position)) {
+            byte current = this.updateTypes.get(position);
+            if (current == 0 && !this.updateTypes.containsKey(position)) {
                 throw new IllegalStateException("Pos not in map: " + WorldEngine.pprintPos(position));
             }
-            byte current = this.updateTypes.get(position);
             byte newTypes = (byte) (current&(~types));
             if (newTypes == 0) {
                 this.updateTypes.remove(position);
@@ -141,7 +140,7 @@ public class TestNodeManager {
 
         @Override
         public int get(long position) {
-            return this.updateTypes.getOrDefault(position, (byte) 0);
+            return this.updateTypes.get(position);
         }
 
         private static String[] getPrettyTypes(int msk) {
