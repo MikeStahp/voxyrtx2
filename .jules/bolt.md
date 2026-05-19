@@ -1,0 +1,3 @@
+## 2024-06-25 - [Redundant FastUtil Lookups]
+**Learning:** Initializing FastUtil collections without specifying a custom `defaultReturnValue` causes implicit `getOrDefault(key, default)` checks to internally trigger a redundant `containsKey` operation, drastically slowing down primitive unboxed access on hot paths.
+**Action:** When creating new primitive maps, explicitly configure `defaultReturnValue` at instantiation (e.g. `map.defaultReturnValue(-1)`) and replace `getOrDefault` calls with native primitive `get` calls. Do not use double brace block initializations (`new Map(){{}}`) as it causes unnecessary anonymous class generations.
