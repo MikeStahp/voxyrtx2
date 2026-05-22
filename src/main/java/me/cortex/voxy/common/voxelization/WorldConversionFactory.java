@@ -27,7 +27,7 @@ public class WorldConversionFactory {
         private final WeakHashMap<Mapper, Reference2IntOpenHashMap<BlockState>> localMapping = new WeakHashMap<>();
         private int[] paletteCache = new int[1024];
         private Reference2IntOpenHashMap<BlockState> getLocalMapping(Mapper mapper) {
-            return this.localMapping.computeIfAbsent(mapper, (a_)->new Reference2IntOpenHashMap<>());
+            return this.localMapping.computeIfAbsent(mapper, (a_)->{var m=new Reference2IntOpenHashMap<BlockState>();m.defaultReturnValue(-1);return m;});
         }
         private int[] getPaletteCache(int size) {
             if (this.paletteCache.length < size) {
@@ -47,7 +47,7 @@ public class WorldConversionFactory {
                 int blockId = -1;
                 try { state = vp.valueFor(i); } catch (Exception e) {}
                 if (state != null) {
-                    blockId = blockCache.getOrDefault(state, -1);
+                    blockId = blockCache.getInt(state);
                     if (blockId == -1) {
                         blockId = mapper.getIdForBlockState(state);
                         blockCache.put(state, blockId);
@@ -66,7 +66,7 @@ public class WorldConversionFactory {
                 var state = vp.valueFor(i);
                 int blockId = -1;
                 if (state != null) {
-                    blockId = blockCache.getOrDefault(state, -1);
+                    blockId = blockCache.getInt(state);
                     if (blockId == -1) {
                         blockId = mapper.getIdForBlockState(state);
                         blockCache.put(state, blockId);
@@ -83,7 +83,7 @@ public class WorldConversionFactory {
                 int blockId = -1;
                 try { state = vp.valueFor(i); } catch (Exception e) {}
                 if (state != null) {
-                    blockId = blockCache.getOrDefault(state, -1);
+                    blockId = blockCache.getInt(state);
                     if (blockId == -1) {
                         blockId = mapper.getIdForBlockState(state);
                         blockCache.put(state, blockId);
@@ -96,7 +96,7 @@ public class WorldConversionFactory {
             int blockId = -1;
             var state = vp.valueFor(0);
             if (state != null) {
-                blockId = blockCache.getOrDefault(state, -1);
+                blockId = blockCache.getInt(state);
                 if (blockId == -1) {
                     blockId = mapper.getIdForBlockState(state);
                     blockCache.put(state, blockId);
