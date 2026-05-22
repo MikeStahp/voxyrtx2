@@ -1,0 +1,3 @@
+## 2026-05-22 - [FastUtil defaultReturnValue map optimization]
+**Learning:** For fast primitive maps like `Long2ByteOpenHashMap`, FastUtil allows you to define a `defaultReturnValue` so that when you use `.get()` instead of `getOrDefault()` it returns a primitive. Using `getOrDefault` incurs a boxed wrapper instantiation and auto-unboxing, defeating the purpose of primitive maps and reducing performance on hot paths.
+**Action:** Always set `defaultReturnValue` directly at map initialization and use `.get(key)` for primitive types instead of `.getOrDefault(key, default)` in FastUtil maps to prevent boxing overhead.
