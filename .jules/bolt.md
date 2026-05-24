@@ -1,0 +1,3 @@
+## 2024-05-24 - FastUtil `getOrDefault` vs `getInt` lookup behavior
+**Learning:** `getOrDefault(key, defaultVal)` in FastUtil primitive maps defaults to the interface implementation. If `defaultVal` matches the map's configured `defaultReturnValue()` (like `-1` or `0`), it internally calls `containsKey(key)` to disambiguate the result, causing *two* full hash map lookups.
+**Action:** When using FastUtil maps for primitives in hot loops (e.g., `Reference2IntOpenHashMap` in block parsing), initialize the map with `defaultReturnValue(-1)` and use `.getInt(key)` instead of `getOrDefault`. This guarantees a single O(1) hash map lookup, doubling read performance for default values.
