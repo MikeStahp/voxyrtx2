@@ -276,7 +276,7 @@ public class IrisShaderPatch {
         return ()->{
             final var BS = this.patchData.blending;
             //Set inital state
-            var init = BS.getOrDefault(-1, null);
+            var init = BS.get(-1);
             if (init != null) {
                 if (init.off) {
                     glDisable(GL_BLEND);
