@@ -1,0 +1,3 @@
+## 2024-06-25 - Avoid getOrDefault on fastutil maps
+**Learning:** In fastutil, `getOrDefault(key, fallback)` checks `containsKey()` under the hood and sometimes boxes, adding overhead on high-frequency paths. Setting `defaultReturnValue(fallback)` at map instantiation and using the unboxed method `getInt(key)` (or similar native method) avoids this, ensuring a single hash lookup for both hits and misses.
+**Action:** Always configure `defaultReturnValue` at instantiation (preferably via `computeIfAbsent` with a block lambda) and use native fastutil map getters (like `getInt`) to prevent double-lookups on fallback cases.
