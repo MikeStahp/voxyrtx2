@@ -1,0 +1,3 @@
+## 2024-05-24 - FastUtil Primitive Map `getOrDefault` Overhead
+**Learning:** Calling `getOrDefault` on a fastutil primitive map (like `Long2ByteOpenHashMap`) inside a hot loop (like chunk rendering/section tracking routers) involves autoboxing overhead and an unnecessary internal `.containsKey()` equivalent check. FastUtil maps support native default return values implicitly.
+**Action:** Always call `.defaultReturnValue(fallback)` during FastUtil map instantiation. Then use the unboxed native getter (`.get(key)` for objects or `.get(key)` unboxed version for primitives) to avoid boxing and redundant checks, maximizing performance.
