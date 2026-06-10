@@ -1,0 +1,3 @@
+## 2025-02-18 - FastUtil defaultReturnValue optimization
+**Learning:** For FastUtil primitive maps, replacing `getOrDefault(key, fallback)` with `get(key)` avoids redundant `containsKey` checks or autoboxing. But this optimization requires first setting `defaultReturnValue(fallback)` during map instantiation. It's particularly impactful on highly active tracking structures like `Long2ByteOpenHashMap` in performance-critical hot paths such as `SectionUpdateRouter`.
+**Action:** When working with FastUtil maps on hot paths, configure `defaultReturnValue` at instantiation and use native unboxed getters (`get`, `getInt`, etc.) rather than `getOrDefault` to bypass implicit boxing and `containsKey` operations.
