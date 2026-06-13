@@ -1,0 +1,3 @@
+## 2026-06-13 - [O(1) Map Lookups & Lock Safety in Mapper.java]
+**Learning:** Replaced O(N) `indexOf` lookups with O(1) bounds-checked `.get(id)` lookups and replaced intermediate `ArrayList` copying with direct sizing loops over FastUtil collections in `Mapper.java` performance-critical paths (`forceResaveStates`, `getStateEntries`, `getBiomeEntries`). Added missing `try-finally` lock protection to prevent deadlocks on exception.
+**Action:** When extracting arrays from thread-safe FastUtil maps for serialization, always use direct index lookups (`get(i)`) with `try-finally` lock safety rather than creating intermediate snapshot collections, and replace `.indexOf(obj)` assertions with `.get(obj.id)` where IDs map exactly to indices.
