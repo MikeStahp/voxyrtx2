@@ -1,0 +1,3 @@
+## 2024-05-18 - Replacing getOrDefault with get or computeIfAbsent for FastUtil maps
+**Learning:** For FastUtil maps, calling `getOrDefault(key, fallback)` checks `containsKey` under the hood. If the map has primitive values, it autoboxes the result or causes unnecessary allocations for object map default fallbacks.
+**Action:** When the fallback is a primitive (like `(byte) 0` or `-1`), configure the map's `defaultReturnValue` and just use `get()` or `getInt()`. For object maps with a default fallback instance, use `computeIfAbsent(key, k -> new Object())` to avoid unnecessary object creation during the lookup if it already exists or just to avoid `getOrDefault` when building maps.
