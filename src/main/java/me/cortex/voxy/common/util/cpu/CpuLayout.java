@@ -79,7 +79,7 @@ public class CpuLayout {
         var processor = new SystemInfo().getHardware().getProcessor();
         Int2ObjectOpenHashMap<Affinity> affinityMsk = new Int2ObjectOpenHashMap<>();
         for (var thread : processor.getLogicalProcessors()) {
-            var aff = affinityMsk.getOrDefault(thread.getPhysicalProcessorNumber(), new Affinity(0, (short) thread.getProcessorGroup()));
+            var aff = affinityMsk.computeIfAbsent(thread.getPhysicalProcessorNumber(), k -> new Affinity(0, (short) thread.getProcessorGroup()));
             if (thread.getProcessorGroup() != aff.group) {
                 throw new IllegalStateException();
             }
