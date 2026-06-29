@@ -1,0 +1,3 @@
+## 2024-11-20 - FastUtil Primitive Maps defaultReturnValue
+**Learning:** FastUtil primitive maps (like `Long2ByteOpenHashMap` and `Reference2IntOpenHashMap`) do not naturally fallback to `0` or `-1` without autoboxing or redundant checks if you use `.getOrDefault(key, fallback)`. Explicitly configuring `.defaultReturnValue(fallback)` upon instantiation and using the direct native getter (`.get(key)` or `.getInt(key)`) avoids these overheads entirely. Double-brace map instantiation should also be avoided as it creates anonymous classes per call.
+**Action:** Always configure `.defaultReturnValue(...)` when instantiating FastUtil primitive maps and use the primitive unboxed getter (`.get`, `.getInt`, etc.) directly instead of `getOrDefault`.
