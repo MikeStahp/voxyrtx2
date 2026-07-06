@@ -1,0 +1,4 @@
+## 2024-07-28 - FastUtil getOrDefault double lookup
+
+**Learning:** `getOrDefault(key, default)` on fastutil maps performs a redundant `containsKey()` check after returning the default. This essentially makes missing-key lookups take 2x the time compared to just using `get()`. However, `defaultReturnValue()` must be configured if the underlying map relies on returning something specific and the method provides a default primitive type. Additionally, we cannot configure `defaultReturnValue` on maps exposed from other external libraries (e.g., Sodium).
+**Action:** When creating fastutil primitive maps (e.g., `Long2ByteOpenHashMap`), explicitly configure `defaultReturnValue(fallback)` during map instantiation. Then, safely use the unboxed primitive native getter (like `get(long)` or `getInt(long)`) to bypass redundant map checks and improve lookup efficiency. Avoid modifying external maps without careful checks.
